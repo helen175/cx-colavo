@@ -1,0 +1,1224 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CS VOC 주간 대시보드</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --secondary: #ec4899;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --bg-main: #0f172a;
+            --bg-card: #1e293b;
+            --bg-hover: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --border: #334155;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
+            background: var(--bg-main);
+            color: var(--text-primary);
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 3rem;
+            padding-bottom: 2rem;
+            border-bottom: 2px solid var(--border);
+            animation: fadeInDown 0.6s ease-out;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 0.5rem;
+        }
+
+        .header p {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 3rem;
+        }
+
+        .stat-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            transition: all 0.3s ease;
+            animation: fadeInUp 0.6s ease-out backwards;
+        }
+
+        .stat-card:nth-child(1) { animation-delay: 0.1s; }
+        .stat-card:nth-child(2) { animation-delay: 0.2s; }
+        .stat-card:nth-child(3) { animation-delay: 0.3s; }
+        .stat-card:nth-child(4) { animation-delay: 0.4s; }
+
+        .stat-card:hover {
+            transform: translateY(-4px);
+            border-color: var(--primary);
+            box-shadow: 0 10px 30px rgba(99, 102, 241, 0.2);
+        }
+
+        .stat-label {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        .chart-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            animation: fadeInUp 0.6s ease-out backwards;
+        }
+
+        .chart-card:nth-child(1) { animation-delay: 0.5s; }
+        .chart-card:nth-child(2) { animation-delay: 0.6s; }
+        .chart-card:nth-child(3) { animation-delay: 0.7s; }
+        .chart-card:nth-child(4) { animation-delay: 0.8s; }
+
+        .chart-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+        }
+
+        .large-chart {
+            grid-column: 1 / -1;
+        }
+
+        .large-chart .chart-container {
+            height: 400px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 3rem;
+            color: var(--text-secondary);
+            animation: pulse 2s infinite;
+        }
+
+        .error {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid var(--danger);
+            border-radius: 1rem;
+            padding: 2rem;
+            text-align: center;
+            color: var(--danger);
+        }
+
+        .refresh-btn {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            border: none;
+            border-radius: 50px;
+            padding: 1rem 2rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 10px 30px rgba(99, 102, 241, 0.3);
+        }
+
+        .refresh-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 15px 40px rgba(99, 102, 241, 0.4);
+        }
+
+        @keyframes fadeInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.5;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 1rem;
+            }
+            .header h1 {
+                font-size: 1.8rem;
+            }
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+            .stat-value {
+                font-size: 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 CS VOC 주간 대시보드</h1>
+            <p id="dateRange">2025년 6월 2일 이후 데이터 기준</p>
+        </div>
+
+        <div id="loading" class="loading">
+            <h2>🔄 데이터 로딩 중...</h2>
+            <p>구글 시트에서 데이터를 가져오고 있습니다.</p>
+        </div>
+
+        <div id="error" class="error" style="display: none;"></div>
+
+        <div id="dashboard" style="display: none;">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-label">총 티켓 수</div>
+                    <div class="stat-value" id="totalTickets">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">평균 처리 시간</div>
+                    <div class="stat-value" id="avgTime">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">유료 고객</div>
+                    <div class="stat-value" id="paidCustomers">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">가장 많은 문의</div>
+                    <div class="stat-value" id="topIssue" style="font-size: 1.3rem;">-</div>
+                </div>
+            </div>
+
+            <!-- 주간 티켓 완료 추이 -->
+            <div class="chart-card large-chart" style="margin-bottom: 2rem;">
+                <h3 class="chart-title">📈 주간 티켓 완료 추이</h3>
+                <div class="chart-container">
+                    <canvas id="dailyChart"></canvas>
+                </div>
+            </div>
+
+            <!-- 주간 서머리 섹션 -->
+            <div id="weeklySummary" style="display: none; margin-bottom: 2rem;">
+                <div class="chart-card">
+                    <h3 class="chart-title" id="summaryTitle">📊 주간 서머리</h3>
+                    
+                    <!-- 3개의 원그래프 -->
+                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; margin-bottom: 2rem;">
+                        <div>
+                            <h4 style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.5rem; text-align: center;">문의 유형</h4>
+                            <div style="height: 200px;">
+                                <canvas id="summaryStep1Chart"></canvas>
+                            </div>
+                        </div>
+                        <div>
+                            <h4 style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.5rem; text-align: center;">세부 기능</h4>
+                            <div style="height: 200px;">
+                                <canvas id="summaryStep2Chart"></canvas>
+                            </div>
+                        </div>
+                        <div>
+                            <h4 style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.5rem; text-align: center;">해결 방법</h4>
+                            <div style="height: 200px;">
+                                <canvas id="summaryStep3Chart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Raw 데이터 테이블 -->
+                    <div>
+                        <h4 style="font-size: 1rem; color: var(--text-primary); margin-bottom: 1rem;">📋 원본 데이터</h4>
+                        <div style="max-height: 400px; overflow-y: auto; border: 1px solid var(--border); border-radius: 0.5rem;">
+                            <table id="rawDataTable" style="width: 100%; border-collapse: collapse;">
+                                <thead style="position: sticky; top: 0; background: var(--bg-card); z-index: 10;">
+                                    <tr style="border-bottom: 2px solid var(--border);">
+                                        <th style="padding: 0.75rem; text-align: left; font-size: 0.85rem; color: var(--text-secondary);">Title</th>
+                                        <th style="padding: 0.75rem; text-align: left; font-size: 0.85rem; color: var(--text-secondary);">Salon</th>
+                                        <th style="padding: 0.75rem; text-align: left; font-size: 0.85rem; color: var(--text-secondary);">문의 유형</th>
+                                        <th style="padding: 0.75rem; text-align: left; font-size: 0.85rem; color: var(--text-secondary);">세부 기능</th>
+                                        <th style="padding: 0.75rem; text-align: left; font-size: 0.85rem; color: var(--text-secondary);">해결 방법</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="rawDataBody">
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3개의 원그래프: 문의 유형 - 세부 기능 - 해결 방법 -->
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 2rem; margin-bottom: 2rem;">
+                <div class="chart-card">
+                    <h3 class="chart-title">🏷️ 문의 유형 (Step1)</h3>
+                    <div class="chart-container">
+                        <canvas id="step1Chart"></canvas>
+                    </div>
+                </div>
+
+                <div class="chart-card">
+                    <h3 class="chart-title">📂 세부 기능 (Step2)</h3>
+                    <div class="chart-container">
+                        <canvas id="step2Chart"></canvas>
+                    </div>
+                </div>
+
+                <div class="chart-card">
+                    <h3 class="chart-title">✅ 해결 방법 (Step3)</h3>
+                    <div class="chart-container">
+                        <canvas id="step3Chart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 고객 타입 & 재문의 빈도 -->
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 2rem;">
+                <div class="chart-card">
+                    <h3 class="chart-title">👥 고객 타입 분포</h3>
+                    <div class="chart-container">
+                        <canvas id="customerTypeChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="chart-card">
+                    <h3 class="chart-title">🔄 재문의 빈도</h3>
+                    <div class="chart-container">
+                        <canvas id="frequencyChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <button class="refresh-btn" onclick="loadData()">🔄 새로고침</button>
+
+    <script>
+        // 구글 시트 웹 게시 URL
+        const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vR8cTzA6xhfi-tEULbCGleiHqXjbu13yXN8iEt0oEbUUHZcYeyKKyjctzwPuJckU9rJYPUEzPnx8PP8/pub?gid=760353840&single=true&output=csv';
+        
+        let charts = {};
+        let weeklyData = {}; // 주별 데이터 저장
+        let allFilteredData = []; // 전체 필터링된 데이터
+
+        async function loadData() {
+            try {
+                console.log('=== 데이터 로딩 시작 ===');
+                document.getElementById('loading').style.display = 'block';
+                document.getElementById('dashboard').style.display = 'none';
+                document.getElementById('error').style.display = 'none';
+
+                let csvText;
+                let lastError;
+
+                // 빠른 프록시 순서로 재배치
+                const proxies = [
+                    `https://corsproxy.io/?${encodeURIComponent(CSV_URL)}`,
+                    `https://api.allorigins.win/raw?url=${encodeURIComponent(CSV_URL)}`,
+                    `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(CSV_URL)}`
+                ];
+
+                console.log('CSV URL:', CSV_URL);
+                console.log('시도할 프록시 개수:', proxies.length);
+
+                for (let i = 0; i < proxies.length; i++) {
+                    const proxyUrl = proxies[i];
+                    try {
+                        console.log(`\n[${i+1}/${proxies.length}] 시도:`, proxyUrl.substring(0, 50) + '...');
+                        
+                        // 타임아웃 설정 (10초)
+                        const controller = new AbortController();
+                        const timeoutId = setTimeout(() => controller.abort(), 10000);
+                        
+                        const response = await fetch(proxyUrl, { signal: controller.signal });
+                        clearTimeout(timeoutId);
+                        
+                        console.log('  - 응답 상태:', response.status, response.statusText);
+                        
+                        if (response.ok) {
+                            console.log('  - 데이터 읽는 중...');
+                            csvText = await response.text();
+                            console.log('  - 데이터 크기:', csvText.length, '바이트');
+                            console.log('  - 첫 100자:', csvText.substring(0, 100));
+                            
+                            if (csvText && csvText.length > 100) {
+                                console.log('  ✅ 성공!');
+                                break;
+                            } else {
+                                console.log('  ❌ 데이터가 너무 짧음');
+                            }
+                        }
+                    } catch (e) {
+                        if (e.name === 'AbortError') {
+                            console.log('  ❌ 타임아웃 (10초 초과)');
+                        } else {
+                            console.log('  ❌ 오류:', e.message);
+                        }
+                        lastError = e;
+                    }
+                }
+
+                if (!csvText) {
+                    throw new Error(lastError?.message || '모든 프록시에서 실패했습니다. CSV 파일을 직접 업로드해주세요.');
+                }
+                
+                console.log('\n=== CSV 파싱 시작 ===');
+                const data = parseCSV(csvText);
+                console.log('파싱된 행 개수:', data.length);
+                
+                if (data.length === 0) {
+                    throw new Error('데이터가 비어있습니다');
+                }
+                
+                if (data.length > 0) {
+                    console.log('첫 번째 행 샘플:', data[0]);
+                }
+                
+                console.log('\n=== 데이터 처리 및 차트 생성 시작 ===');
+                processAndDisplayData(data);
+                console.log('✅ 모든 처리 완료!');
+
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('dashboard').style.display = 'block';
+            } catch (error) {
+                console.error('\n❌ 최종 오류:', error);
+                console.error('스택:', error.stack);
+                
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('error').style.display = 'block';
+                document.getElementById('error').innerHTML = `
+                    <h2>⚠️ 데이터 로드 실패</h2>
+                    <p><strong>프록시 서버가 느리거나 차단되었습니다.</strong></p>
+                    <p>CSV 파일을 직접 업로드하는 것이 가장 확실합니다:</p>
+                    <ol style="text-align: left; max-width: 600px; margin: 1rem auto; line-height: 1.8;">
+                        <li>구글 시트를 열고 <strong>파일 > 다운로드 > 쉼표로 구분된 값(.csv, 현재 시트)</strong> 클릭</li>
+                        <li>다운로드한 CSV 파일을 아래에 업로드해주세요</li>
+                    </ol>
+                    <input type="file" id="csvFile" accept=".csv" style="margin: 1rem auto; display: block; padding: 0.5rem; background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border); border-radius: 0.5rem;">
+                    <p style="margin-top: 1rem; color: var(--text-secondary);"><small>오류: ${error.message}</small></p>
+                    <button onclick="loadData()" style="margin-top: 1rem; padding: 0.75rem 1.5rem; background: var(--primary); color: white; border: none; border-radius: 0.5rem; cursor: pointer; font-family: inherit; font-weight: 600;">🔄 프록시 다시 시도</button>
+                `;
+                
+                // CSV 파일 업로드 핸들러
+                setTimeout(() => {
+                    document.getElementById('csvFile')?.addEventListener('change', function(e) {
+                        const file = e.target.files[0];
+                        if (file) {
+                            console.log('파일 업로드됨:', file.name, file.size, 'bytes');
+                            const reader = new FileReader();
+                            reader.onload = function(event) {
+                                try {
+                                    const csvText = event.target.result;
+                                    console.log('파일 크기:', csvText.length);
+                                    const data = parseCSV(csvText);
+                                    console.log('파싱된 데이터:', data.length, '개');
+                                    processAndDisplayData(data);
+                                    document.getElementById('error').style.display = 'none';
+                                    document.getElementById('dashboard').style.display = 'block';
+                                } catch (err) {
+                                    console.error('파일 파싱 오류:', err);
+                                    alert('파일 파싱 실패: ' + err.message);
+                                }
+                            };
+                            reader.readAsText(file, 'UTF-8');
+                        }
+                    });
+                }, 100);
+            }
+        }
+
+        function parseCSV(csv) {
+            const lines = csv.trim().split('\n');
+            if (lines.length < 2) {
+                throw new Error('CSV 데이터가 너무 짧습니다');
+            }
+            
+            // 헤더 파싱
+            const headers = [];
+            let currentField = '';
+            let inQuotes = false;
+            
+            for (let char of lines[0]) {
+                if (char === '"') {
+                    inQuotes = !inQuotes;
+                } else if (char === ',' && !inQuotes) {
+                    headers.push(currentField.trim());
+                    currentField = '';
+                } else {
+                    currentField += char;
+                }
+            }
+            headers.push(currentField.trim());
+            
+            const data = [];
+
+            for (let i = 1; i < lines.length; i++) {
+                const line = lines[i].trim();
+                if (!line) continue;
+                
+                const values = [];
+                currentField = '';
+                inQuotes = false;
+                
+                for (let char of line) {
+                    if (char === '"') {
+                        inQuotes = !inQuotes;
+                    } else if (char === ',' && !inQuotes) {
+                        values.push(currentField.replace(/^"|"$/g, '').trim());
+                        currentField = '';
+                    } else {
+                        currentField += char;
+                    }
+                }
+                values.push(currentField.replace(/^"|"$/g, '').trim());
+                
+                if (values.length > 0 && values[0]) {
+                    const row = {};
+                    headers.forEach((header, index) => {
+                        row[header] = values[index] || '';
+                    });
+                    data.push(row);
+                }
+            }
+
+            return data;
+        }
+
+        function processAndDisplayData(data) {
+            console.log('원본 데이터 개수:', data.length);
+            
+            // 2025년 6월 2일 이후 데이터만 필터링
+            const cutoffDate = new Date('2025-06-02');
+            const filteredData = data.filter(row => {
+                if (!row.complet) return false;
+                const completDate = parseKoreanDate(row.complet);
+                return completDate && completDate >= cutoffDate;
+            });
+            
+            console.log('필터링 후 데이터 개수:', filteredData.length);
+            console.log('기준일:', cutoffDate.toLocaleDateString('ko-KR'));
+            
+            // 날짜 범위 업데이트
+            if (filteredData.length > 0) {
+                const dates = filteredData.map(row => parseKoreanDate(row.complet)).filter(d => d);
+                if (dates.length > 0) {
+                    dates.sort((a, b) => a - b);
+                    const startDate = dates[0].toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
+                    const endDate = dates[dates.length - 1].toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
+                    document.getElementById('dateRange').textContent = `2025년 6월 2일 이후 데이터 (${startDate} ~ ${endDate})`;
+                }
+            }
+
+            // 통계 카드
+            document.getElementById('totalTickets').textContent = filteredData.length;
+
+            // 평균 처리 시간 계산
+            const processingTimes = filteredData
+                .filter(row => row.Request && row.complet)
+                .map(row => {
+                    const start = parseKoreanDate(row.Request);
+                    const end = parseKoreanDate(row.complet);
+                    if (start && end) {
+                        return (end - start) / (1000 * 60 * 60); // 시간 단위
+                    }
+                    return null;
+                })
+                .filter(time => time && time > 0 && time < 1000);
+
+            const avgTime = processingTimes.length > 0
+                ? (processingTimes.reduce((a, b) => a + b, 0) / processingTimes.length).toFixed(1)
+                : 0;
+            document.getElementById('avgTime').textContent = `${avgTime}h`;
+
+            // 유료 고객 비율
+            const paidCount = filteredData.filter(row => 
+                row.requester && row.requester.includes('[유료]')
+            ).length;
+            const paidPercent = filteredData.length > 0 ? ((paidCount / filteredData.length) * 100).toFixed(0) : 0;
+            document.getElementById('paidCustomers').textContent = `${paidPercent}%`;
+
+            // 가장 많은 문의 유형
+            const step1Counts = {};
+            filteredData.forEach(row => {
+                const step1 = row['Step1'] || row['Step 1'] || '미분류';
+                if (step1 !== '미분류') {
+                    step1Counts[step1] = (step1Counts[step1] || 0) + 1;
+                }
+            });
+            const topIssue = Object.entries(step1Counts)
+                .sort((a, b) => b[1] - a[1])[0];
+            if (topIssue) {
+                document.getElementById('topIssue').textContent = 
+                    topIssue[0].replace(/_/g, ' ').substring(0, 15);
+            } else {
+                document.getElementById('topIssue').textContent = '미분류';
+            }
+
+            // 차트 생성
+            allFilteredData = filteredData; // 전역 변수에 저장
+            createWeeklyChart(filteredData);
+            createStep1Chart(filteredData);
+            createStep2Chart(filteredData);
+            createStep3Chart(filteredData);
+            createCustomerTypeChart(filteredData);
+            createFrequencyChart(filteredData);
+        }
+
+        // 한국 날짜 형식 파싱 함수 (예: "2026. 1. 20 오전 1:31:44")
+        function parseKoreanDate(dateStr) {
+            if (!dateStr) return null;
+            
+            try {
+                // "2026. 1. 20 오전 1:31:44" 형식 파싱
+                const parts = dateStr.match(/(\d+)\.\s*(\d+)\.\s*(\d+)\s*(오전|오후)\s*(\d+):(\d+):(\d+)/);
+                if (parts) {
+                    let year = parseInt(parts[1]);
+                    let month = parseInt(parts[2]) - 1; // JS는 0부터 시작
+                    let day = parseInt(parts[3]);
+                    let hour = parseInt(parts[5]);
+                    let minute = parseInt(parts[6]);
+                    let second = parseInt(parts[7]);
+                    
+                    // 오후 처리
+                    if (parts[4] === '오후' && hour !== 12) {
+                        hour += 12;
+                    } else if (parts[4] === '오전' && hour === 12) {
+                        hour = 0;
+                    }
+                    
+                    return new Date(year, month, day, hour, minute, second);
+                }
+                
+                // 혹시 다른 형식이면 표준 파싱 시도
+                const date = new Date(dateStr);
+                return isNaN(date.getTime()) ? null : date;
+            } catch (e) {
+                console.error('날짜 파싱 오류:', dateStr, e);
+                return null;
+            }
+        }
+
+        function createWeeklyChart(data) {
+            console.log('주간 차트 생성 시작, 데이터 개수:', data.length);
+            
+            // 완료 날짜 기준으로 주별 집계 및 데이터 저장
+            const weeklyCounts = {};
+            weeklyData = {}; // 초기화
+            
+            data.forEach(row => {
+                if (row.complet) {
+                    const date = parseKoreanDate(row.complet);
+                    if (date) {
+                        // 해당 주의 월요일 날짜 계산 (ISO 8601 기준)
+                        const dayOfWeek = date.getDay(); // 0(일) ~ 6(토)
+                        const diff = dayOfWeek === 0 ? -6 : 1 - dayOfWeek; // 월요일까지의 차이
+                        const monday = new Date(date);
+                        monday.setDate(date.getDate() + diff);
+                        monday.setHours(0, 0, 0, 0);
+                        
+                        const weekKey = monday.toISOString().split('T')[0];
+                        weeklyCounts[weekKey] = (weeklyCounts[weekKey] || 0) + 1;
+                        
+                        // 주별 데이터 저장
+                        if (!weeklyData[weekKey]) {
+                            weeklyData[weekKey] = [];
+                        }
+                        weeklyData[weekKey].push(row);
+                    }
+                }
+            });
+
+            console.log('주별 집계 결과:', weeklyCounts);
+
+            const sortedWeeks = Object.keys(weeklyCounts).sort();
+            const counts = sortedWeeks.map(week => weeklyCounts[week]);
+            
+            console.log('정렬된 주차:', sortedWeeks);
+            console.log('카운트:', counts);
+            
+            // 주차 레이블 생성 (예: 1/20 주, 1/27 주)
+            const weekLabels = sortedWeeks.map(week => {
+                const date = new Date(week);
+                const month = date.getMonth() + 1;
+                const day = date.getDate();
+                return `${month}/${day} 주`;
+            });
+
+            if (charts.weekly) charts.weekly.destroy();
+            
+            const ctx = document.getElementById('dailyChart').getContext('2d');
+            charts.weekly = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: weekLabels,
+                    datasets: [{
+                        label: '완료된 티켓 수',
+                        data: counts,
+                        borderColor: '#6366f1',
+                        backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.4,
+                        pointBackgroundColor: '#6366f1',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 2,
+                        pointRadius: 6,
+                        pointHoverRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#1e293b',
+                            titleColor: '#f1f5f9',
+                            bodyColor: '#f1f5f9',
+                            borderColor: '#334155',
+                            borderWidth: 1,
+                            padding: 12,
+                            displayColors: false,
+                            callbacks: {
+                                title: function(context) {
+                                    return context[0].label;
+                                },
+                                label: function(context) {
+                                    return `완료된 티켓: ${context.parsed.y}건`;
+                                },
+                                afterLabel: function() {
+                                    return '클릭하여 상세 보기';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#334155' },
+                            ticks: { 
+                                color: '#94a3b8',
+                                stepSize: 1,
+                                callback: function(value) {
+                                    return value + '건';
+                                }
+                            }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { 
+                                color: '#94a3b8',
+                                maxRotation: 45,
+                                minRotation: 45
+                            }
+                        }
+                    },
+                    interaction: {
+                        mode: 'index',
+                        intersect: false
+                    },
+                    onClick: (event, elements) => {
+                        if (elements.length > 0) {
+                            const index = elements[0].index;
+                            const weekKey = sortedWeeks[index];
+                            const weekLabel = weekLabels[index];
+                            showWeeklySummary(weekKey, weekLabel);
+                        }
+                    }
+                }
+            });
+            
+            console.log('주간 차트 생성 완료');
+        }
+
+        function createStep1Chart(data) {
+            const step1Counts = {};
+            data.forEach(row => {
+                // Step1 또는 Step 1 형식 모두 처리
+                const step1 = row['Step1'] || row['Step 1'] || '미분류';
+                if (step1 && step1 !== '미분류') {
+                    step1Counts[step1] = (step1Counts[step1] || 0) + 1;
+                }
+            });
+            
+            console.log('Step1 집계:', step1Counts);
+
+            const sortedData = Object.entries(step1Counts)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 6);
+                
+            // 데이터가 없으면 미분류만 표시
+            if (sortedData.length === 0) {
+                sortedData.push(['미분류', data.length]);
+            }
+
+            if (charts.step1) charts.step1.destroy();
+
+            const ctx = document.getElementById('step1Chart').getContext('2d');
+            charts.step1 = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: sortedData.map(([label]) => 
+                        label.replace(/_/g, ' ').substring(0, 20)
+                    ),
+                    datasets: [{
+                        data: sortedData.map(([, count]) => count),
+                        backgroundColor: [
+                            '#6366f1', '#ec4899', '#10b981',
+                            '#f59e0b', '#ef4444', '#8b5cf6'
+                        ],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { 
+                                color: '#f1f5f9',
+                                padding: 15,
+                                font: { size: 11 }
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: '#1e293b',
+                            titleColor: '#f1f5f9',
+                            bodyColor: '#f1f5f9',
+                            borderColor: '#334155',
+                            borderWidth: 1,
+                            padding: 12
+                        }
+                    }
+                }
+            });
+        }
+
+        function createStep3Chart(data) {
+            const step3Counts = {};
+            data.forEach(row => {
+                const step3 = row['Step 3'] || row['Step3'] || '미분류';
+                if (step3 && step3 !== '미분류') {
+                    step3Counts[step3] = (step3Counts[step3] || 0) + 1;
+                }
+            });
+            
+            console.log('Step3 집계:', step3Counts);
+
+            const sortedData = Object.entries(step3Counts)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 6);
+                
+            if (sortedData.length === 0) {
+                sortedData.push(['미분류', data.length]);
+            }
+
+            if (charts.step3) charts.step3.destroy();
+
+            const ctx = document.getElementById('step3Chart').getContext('2d');
+            charts.step3 = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: sortedData.map(([label]) => 
+                        label.replace(/_/g, ' ').substring(0, 15)
+                    ),
+                    datasets: [{
+                        data: sortedData.map(([, count]) => count),
+                        backgroundColor: [
+                            '#ec4899', '#10b981', '#6366f1',
+                            '#f59e0b', '#8b5cf6', '#ef4444'
+                        ],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { 
+                                color: '#f1f5f9',
+                                padding: 15,
+                                font: { size: 11 }
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: '#1e293b',
+                            titleColor: '#f1f5f9',
+                            bodyColor: '#f1f5f9',
+                            borderColor: '#334155',
+                            borderWidth: 1,
+                            padding: 12
+                        }
+                    }
+                }
+            });
+        }
+
+        function createCustomerTypeChart(data) {
+            const typeCounts = { 유료: 0, 무료: 0, 트라이얼: 0, FREE: 0 };
+            data.forEach(row => {
+                if (row.requester) {
+                    if (row.requester.includes('[유료]')) typeCounts.유료++;
+                    else if (row.requester.includes('[무료]')) typeCounts.무료++;
+                    else if (row.requester.includes('[트라이얼]')) typeCounts.트라이얼++;
+                    else if (row.requester.includes('[FREE]')) typeCounts.FREE++;
+                }
+            });
+
+            if (charts.customerType) charts.customerType.destroy();
+
+            const ctx = document.getElementById('customerTypeChart').getContext('2d');
+            charts.customerType = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(typeCounts),
+                    datasets: [{
+                        data: Object.values(typeCounts),
+                        backgroundColor: ['#10b981', '#f59e0b', '#8b5cf6', '#06b6d4'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { 
+                                color: '#f1f5f9',
+                                padding: 15,
+                                font: { size: 12 }
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: '#1e293b',
+                            titleColor: '#f1f5f9',
+                            bodyColor: '#f1f5f9',
+                            borderColor: '#334155',
+                            borderWidth: 1,
+                            padding: 12
+                        }
+                    }
+                }
+            });
+        }
+
+        function createStep2Chart(data) {
+            const step2Counts = {};
+            data.forEach(row => {
+                const step2 = row['Step 2'] || row['Step2'] || '미분류';
+                if (step2 && step2 !== '미분류') {
+                    step2Counts[step2] = (step2Counts[step2] || 0) + 1;
+                }
+            });
+            
+            console.log('Step2 집계:', step2Counts);
+
+            const sortedData = Object.entries(step2Counts)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 6);
+                
+            if (sortedData.length === 0) {
+                sortedData.push(['미분류', data.length]);
+            }
+
+            if (charts.step2) charts.step2.destroy();
+
+            const ctx = document.getElementById('step2Chart').getContext('2d');
+            charts.step2 = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: sortedData.map(([label]) => 
+                        label.replace(/_/g, ' ').substring(0, 15)
+                    ),
+                    datasets: [{
+                        data: sortedData.map(([, count]) => count),
+                        backgroundColor: [
+                            '#f59e0b', '#10b981', '#6366f1',
+                            '#ec4899', '#8b5cf6', '#ef4444'
+                        ],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { 
+                                color: '#f1f5f9',
+                                padding: 15,
+                                font: { size: 11 }
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: '#1e293b',
+                            titleColor: '#f1f5f9',
+                            bodyColor: '#f1f5f9',
+                            borderColor: '#334155',
+                            borderWidth: 1,
+                            padding: 12
+                        }
+                    }
+                }
+            });
+        }
+
+        // 페이지 로드 시 데이터 가져오기
+        loadData();
+
+        // 5분마다 자동 새로고침
+        setInterval(loadData, 5 * 60 * 1000);
+
+        // 재문의 빈도 차트
+        function createFrequencyChart(data) {
+            const salonCounts = {};
+            data.forEach(row => {
+                const salonKey = row.Salon_Key || row['Salon_Key'];
+                if (salonKey) {
+                    salonCounts[salonKey] = (salonCounts[salonKey] || 0) + 1;
+                }
+            });
+
+            const frequencyGroups = {
+                '15회 이상': 0,
+                '10~14회': 0,
+                '5~9회': 0,
+                '2~4회': 0,
+                '1회': 0
+            };
+
+            Object.values(salonCounts).forEach(count => {
+                if (count >= 15) frequencyGroups['15회 이상']++;
+                else if (count >= 10) frequencyGroups['10~14회']++;
+                else if (count >= 5) frequencyGroups['5~9회']++;
+                else if (count >= 2) frequencyGroups['2~4회']++;
+                else frequencyGroups['1회']++;
+            });
+
+            console.log('재문의 빈도 집계:', frequencyGroups);
+
+            if (charts.frequency) charts.frequency.destroy();
+
+            const ctx = document.getElementById('frequencyChart').getContext('2d');
+            charts.frequency = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(frequencyGroups),
+                    datasets: [{
+                        data: Object.values(frequencyGroups),
+                        backgroundColor: [
+                            '#ef4444', '#f59e0b', '#10b981', '#6366f1', '#8b5cf6'
+                        ],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                color: '#f1f5f9',
+                                padding: 15,
+                                font: { size: 11 }
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: '#1e293b',
+                            titleColor: '#f1f5f9',
+                            bodyColor: '#f1f5f9',
+                            borderColor: '#334155',
+                            borderWidth: 1,
+                            padding: 12,
+                            callbacks: {
+                                label: function(context) {
+                                    return `${context.label}: ${context.parsed}개 살롱`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 주간 서머리 표시
+        function showWeeklySummary(weekKey, weekLabel) {
+            const weekData = weeklyData[weekKey] || [];
+            console.log('주간 서머리:', weekLabel, weekData.length, '건');
+
+            // 서머리 섹션 표시
+            document.getElementById('weeklySummary').style.display = 'block';
+            document.getElementById('summaryTitle').textContent = `📊 ${weekLabel} 서머리 (총 ${weekData.length}건)`;
+
+            // 3개의 작은 차트 생성
+            createSummaryChart('summaryStep1Chart', weekData, 'Step 1', 'Step1');
+            createSummaryChart('summaryStep2Chart', weekData, 'Step 2', 'Step2');
+            createSummaryChart('summaryStep3Chart', weekData, 'Step 3', 'Step3');
+
+            // Raw 데이터 테이블 생성
+            const tbody = document.getElementById('rawDataBody');
+            tbody.innerHTML = '';
+
+            weekData.forEach(row => {
+                const tr = document.createElement('tr');
+                tr.style.borderBottom = '1px solid var(--border)';
+                tr.innerHTML = `
+                    <td style="padding: 0.75rem; font-size: 0.85rem;">${row.Title || '-'}</td>
+                    <td style="padding: 0.75rem; font-size: 0.85rem;">${row.Salon || '-'}</td>
+                    <td style="padding: 0.75rem; font-size: 0.85rem;">${(row['Step1'] || row['Step 1'] || '-').replace(/_/g, ' ')}</td>
+                    <td style="padding: 0.75rem; font-size: 0.85rem;">${(row['Step2'] || row['Step 2'] || '-').replace(/_/g, ' ')}</td>
+                    <td style="padding: 0.75rem; font-size: 0.85rem;">${(row['Step3'] || row['Step 3'] || '-').replace(/_/g, ' ')}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // 스크롤 이동
+            document.getElementById('weeklySummary').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        // 서머리용 작은 차트 생성
+        function createSummaryChart(canvasId, data, columnName, fallbackName) {
+            const counts = {};
+            data.forEach(row => {
+                const value = row[columnName] || row[fallbackName] || '미분류';
+                if (value && value !== '미분류') {
+                    counts[value] = (counts[value] || 0) + 1;
+                }
+            });
+
+            const sortedData = Object.entries(counts)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 5);
+
+            if (sortedData.length === 0) {
+                sortedData.push(['미분류', data.length]);
+            }
+
+            // 기존 차트 제거
+            const chartKey = 'summary_' + canvasId;
+            if (charts[chartKey]) {
+                charts[chartKey].destroy();
+            }
+
+            const ctx = document.getElementById(canvasId).getContext('2d');
+            charts[chartKey] = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: sortedData.map(([label]) => label.replace(/_/g, ' ').substring(0, 12)),
+                    datasets: [{
+                        data: sortedData.map(([, count]) => count),
+                        backgroundColor: [
+                            '#6366f1', '#ec4899', '#10b981', '#f59e0b', '#8b5cf6'
+                        ],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                color: '#f1f5f9',
+                                padding: 8,
+                                font: { size: 9 }
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: '#1e293b',
+                            titleColor: '#f1f5f9',
+                            bodyColor: '#f1f5f9',
+                            borderColor: '#334155',
+                            borderWidth: 1,
+                            padding: 8
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
